@@ -377,7 +377,8 @@ $('im-start').addEventListener('click', (e) => busy(e.currentTarget, (async () =
       importRepository: $('im-useRepo').checked, repositoryDb: $('im-repoDb').value.trim(),
       importAccessManager: $('im-useAm').checked, accessManagerDb: $('im-amDb').value.trim(),
       paths, pathMap: shareMap($('im-eloRoot').value.trim()), replaceExisting: $('im-replace').checked, clearCloudCredentials: $('im-clearCloud').checked,
-      keepTargetInstallation: $('im-keepInstall').checked, docker: { container: $('im-container').value.trim(), instance: targetDocker },
+      keepTargetInstallation: $('im-keepInstall').checked,
+      prepare: $('im-prepare').checked ? { truncateReport: $('im-truncateReport').checked, indexName: $('im-indexName').value.trim().toLowerCase() } : false, docker: { container: $('im-container').value.trim(), instance: targetDocker },
       anonymize: { password: $('im-setPw').checked ? $('im-password').value : '', clearEmail: $('im-clearEmail').checked, clearLdap: $('im-clearLdap').checked, clearPasswordActions: $('im-clearPwAction').checked },
     });
     follow(job, t('job.import'));
@@ -619,7 +620,19 @@ function renderResult(r) {
   return el('div', {},
     el('p', { class: 'ok' }, t('res.dbs', { list: asList(r.databases).join(', ') })),
     r.verification ? el('p', {}, t('res.check', { ok: r.verification.passwordOk, users: r.verification.users, mails: r.verification.withEmail })) : null,
+    asList(r.prepared).length ? el('div', {}, el('h3', {}, t('res.prepared')), el('ul', {}, ...asList(r.prepared).map((s) => el('li', {}, s)))) : null,
+    renderReferences(r.references),
     el('h3', {}, t('res.next')), el('ol', {}, ...asList(r.nextSteps).map((s) => el('li', {}, s))));
+}
+
+function renderReferences(ref) {
+  if (!ref || !asList(ref.hosts).length) return null;
+  const db = asList(ref.database), files = asList(ref.files);
+  if (!db.length && !files.length) return el('p', { class: 'ok' }, t('res.refsNone', { hosts: asList(ref.hosts).join(', ') }));
+  return el('div', {}, el('h3', {}, t('res.refsTitle')),
+    el('p', { class: 'warn' }, t('res.refsHint', { hosts: asList(ref.hosts).join(', '), db: db.length, files: files.length })),
+    el('ul', {}, ...db.map((d) => el('li', {}, el('code', {}, `${d.table} ${d.key}`), ' = ', d.value)),
+      ...files.map((f) => el('li', {}, `${f.entry} `, el('span', { class: 'hint' }, `[${f.objid}] ${asList(f.hosts).join(', ')}`)))));
 }
 
 $('job-cancel').addEventListener('click', async () => {

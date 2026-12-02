@@ -759,6 +759,148 @@ function Set-InstallationOptions($Db, [string]$Database, $Options) {
     @($Options).Count
 }
 
+# Client options of the repository that point to servers of an installation: the ELOwf address the clients open
+# and the ELO Analytics address. Copied from production, the test clients would open production.
+$script:ProfileUrlKeys = @('Client.1398.1.0.Options.EloWfUrl.', 'elo.analytics.url')
+
+function Get-ProfileUrlOptions($Db, [string]$Database) {
+    $keys = ($script:ProfileUrlKeys | ForEach-Object { ConvertTo-SqlLiteral $_ }) -join ','
+    @(Invoke-CloneQuery $Db $Database "select userid, optkey, optvalue from profileopts where optkey in ($keys)")
+}
+
+# Host names of the source installation, taken from the URLs in its options and from the manifest. They are what
+# the test must not keep pointing to.
+function Get-SourceHosts($Db, [string]$RepoDb, $Manifest) {
+    $hosts = New-Object Collections.Generic.HashSet[string] ([StringComparer]::OrdinalIgnoreCase)
+    $values = @()
+    if ($RepoDb) {
+        $values += @(Invoke-CloneQuery $Db $RepoDb "select optval as v from eloixopt where optval like '%://%'" | ForEach-Object { [string]$_.v })
+        $values += @(Invoke-CloneQuery $Db $RepoDb "select optval as v from elodmopt where optval like '%://%'" | ForEach-Object { [string]$_.v })
+        $values += @(Get-ProfileUrlOptions $Db $RepoDb | ForEach-Object { [string]$_.optvalue })
+    }
+    foreach ($v in $values) { foreach ($x in [regex]::Matches($v, '(?i)\b[a-z][a-z0-9+.-]*://([^/:\s?#"''<>]+)')) { [void]$hosts.Add($x.Groups[1].Value) } }
+    if ($Manifest.source.host) { [void]$hosts.Add([string]$Manifest.source.host) }
+    if ([string]$Manifest.source.eloRoot -match '^\\\\([^\\]+)\\') { [void]$hosts.Add($Matches[1]) }
+    # Public addresses (ELO license server, schemas...) are not production servers.
+    @($hosts | Where-Object { $_ -and $_ -notmatch '^(localhost|127\.\d+\.\d+\.\d+|::1|0\.0\.0\.0|server|\.)$' -and $_ -notmatch '(^|\.)(elo\.(com|de|net)|w3\.org|apache\.org|microsoft\.com)$' -and $_.Length -ge 3 })
+}
+
+# Prepares the restored databases as a test system (ELO OpS-Letter 9, "Vorbereitende DB-Korrekturen"): removes
+# the production server instances, switches the backup server off, gives iSearch its own index, removes the
+# production ELOwf/Analytics addresses and, if wanted, empties the report (audit) table.
+function Invoke-TestPreparation($Db, [string]$RepoDb, [string]$AmDb, $Prepare, $Installation, [bool]$KeepTarget) {
+    $done = New-Object Collections.ArrayList
+    if ($RepoDb) {
+        $n = [int](Invoke-CloneQuery $Db $RepoDb "select count(*) as n from elodmopt where instancename <> '_ALL'")[0].n
+        Invoke-CloneQuery $Db $RepoDb "delete from elodmopt where instancename <> '_ALL'" | Out-Null
+        foreach ($o in @($Installation.dmoptions)) {
+            Invoke-CloneQuery $Db $RepoDb 'insert into elodmopt (instancename, optno, optval, remark) values (@i, @o, @v, @r)' @{ i = [string]$o.instancename; o = [int]$o.optno; v = $o.optval; r = $o.remark } | Out-Null
+        }
+        if ($n) { [void]$done.Add("elodmopt: $n opciones de instancias de producción quitadas") }
+        $backup = @(Invoke-CloneQuery $Db $RepoDb "select optval from elodmopt where instancename = '_ALL' and optno = 13")
+        if ($backup.Count -and [string]$backup[0].optval -ne '0') {
+            Invoke-CloneQuery $Db $RepoDb "update elodmopt set optval = '0' where instancename = '_ALL' and optno = 13" | Out-Null
+            [void]$done.Add('elodmopt: servidor de backup desactivado')
+        }
+        if (-not $KeepTarget) {
+            $n = [int](Invoke-CloneQuery $Db $RepoDb "select count(*) as n from eloixopt where ixid <> '_ALL'")[0].n
+            Invoke-CloneQuery $Db $RepoDb "delete from eloixopt where ixid <> '_ALL'" | Out-Null
+            if ($n) { [void]$done.Add("eloixopt: $n opciones de instancias de producción quitadas (el Server Setup las crea de nuevo)") }
+        }
+        $index = @(Invoke-CloneQuery $Db $RepoDb "select optval from eloixopt where ixid = '_ALL' and optname = 'esearch.settings.indexName'")
+        $wanted = [string]$Prepare.indexName
+        if (-not $wanted -and -not $KeepTarget -and $index.Count -and [string]$index[0].optval -and [string]$index[0].optval -notmatch '_test$') { $wanted = "$($index[0].optval)_test" }
+        if ($wanted -and $wanted -notmatch '^[a-z0-9][a-z0-9_.-]{0,100}$') { throw "Nombre de índice de iSearch no válido: $wanted (minúsculas, números, _ . -)" }
+        if ($wanted -and $index.Count -and [string]$index[0].optval -ne $wanted) {
+            Invoke-CloneQuery $Db $RepoDb "update eloixopt set optval = @v where ixid = '_ALL' and optname = 'esearch.settings.indexName'" @{ v = $wanted } | Out-Null
+            [void]$done.Add("iSearch: índice '$($index[0].optval)' -> '$wanted'")
+        }
+        if ($Prepare.clearProfileUrls -ne $false) {
+            $old = @(Get-ProfileUrlOptions $Db $RepoDb)
+            $keys = ($script:ProfileUrlKeys | ForEach-Object { ConvertTo-SqlLiteral $_ }) -join ','
+            Invoke-CloneQuery $Db $RepoDb "delete from profileopts where optkey in ($keys)" | Out-Null
+            foreach ($o in @($Installation.profile)) {
+                Invoke-CloneQuery $Db $RepoDb 'insert into profileopts (userid, optkey, optvalue) values (@u, @k, @v)' @{ u = [int]$o.userid; k = [string]$o.optkey; v = $o.optvalue } | Out-Null
+            }
+            if ($old.Count) { [void]$done.Add("profileopts: $($old.Count) direcciones de producción quitadas (ELOwf, Analytics)$(if (@($Installation.profile).Count) { "; $(@($Installation.profile).Count) del destino conservadas" })") }
+        }
+        if ($Prepare.truncateReport) {
+            $n = [long](Invoke-CloneQuery $Db $RepoDb 'select count(*) as n from report')[0].n
+            Invoke-CloneQuery $Db $RepoDb 'truncate table report' | Out-Null
+            [void]$done.Add("report: $n filas del registro de actividad borradas")
+        }
+    }
+    if ($AmDb -and -not $KeepTarget) {
+        $n = [int](Invoke-CloneQuery $Db $AmDb "select count(*) as n from amoptions where instancename <> '_ALL'")[0].n
+        Invoke-CloneQuery $Db $AmDb "delete from amoptions where instancename <> '_ALL'" | Out-Null
+        if ($n) { [void]$done.Add("amoptions: $n opciones de instancias de producción quitadas") }
+        if ($Prepare.amDataDir) {
+            Invoke-CloneQuery $Db $AmDb "update amoptions set optval = @v where instancename = '_ALL' and optid = 1" @{ v = [string]$Prepare.amDataDir } | Out-Null
+            [void]$done.Add("amoptions: carpeta de datos del Access Manager -> $($Prepare.amDataDir)")
+        }
+    }
+    foreach ($d in $done) { Write-CloneLog "  $d" }
+    @($done | ForEach-Object { ConvertTo-CloneText $_ })
+}
+
+# Where the test still names the production servers: options in the databases and the system files (scripts,
+# Business Solutions configuration such as as.config, base.config or mail.config, ELOas imports, forms...).
+# ELO OpS-Letter 9, "To Dos nach dem ersten Start": these have to be changed by hand.
+$script:TextExtensions = '^(js|json|xml|config|properties|txt|html?|ini|cfg|conf|cmd|bat|ps1|groovy|java|sql|csv|yml|yaml|jsp|css|md|mjs|ts)$'
+
+function Find-ProductionReferences($Db, [string]$RepoDb, [string]$AmDb, [string[]]$Hosts, [string]$FilesDir) {
+    $result = [ordered]@{ hosts = @($Hosts); database = @(); files = @() }
+    if (-not @($Hosts).Count) { return $result }
+    $like = @($Hosts | ForEach-Object { '%' + $_.ToLowerInvariant().Replace('[', '[[]').Replace('%', '[%]').Replace('_', '[_]') + '%' })
+    if ($Db.engine -eq 'postgresql') { $like = @($Hosts | ForEach-Object { '%' + $_.ToLowerInvariant().Replace('\', '\\').Replace('%', '\%').Replace('_', '\_') + '%' }) }
+    $targets = @(
+        @{ db = $RepoDb; table = 'eloixopt'; key = "ixid + '/' + optname"; value = 'optval' }
+        @{ db = $RepoDb; table = 'elodmopt'; key = "instancename + '/' + cast(optno as varchar(20))"; value = 'optval' }
+        @{ db = $RepoDb; table = 'eloftopt'; key = 'cast(optid as varchar(20))'; value = 'optval' }
+        @{ db = $RepoDb; table = 'profileopts'; key = "cast(userid as varchar(20)) + '/' + optkey"; value = 'optvalue' }
+        @{ db = $AmDb; table = 'amoptions'; key = "instancename + '/' + cast(optid as varchar(20))"; value = 'optval' }
+    )
+    foreach ($t in $targets) {
+        if (-not $t.db) { continue }
+        $key = if ($Db.engine -eq 'postgresql') { $t.key.Replace(' + ', ' || ') } else { $t.key }
+        $where = (@(0..($like.Count - 1)) | ForEach-Object { "lower(cast($($t.value) as varchar(4000))) like @t$_" }) -join ' or '
+        $params = @{}; for ($i = 0; $i -lt $like.Count; $i++) { $params["t$i"] = $like[$i] }
+        try {
+            foreach ($r in @(Invoke-CloneQuery $Db $t.db "select $key as k, $($t.value) as v from $($t.table) where $where" $params)) {
+                $result.database += [ordered]@{ table = $t.table; key = [string]$r.k; value = ([string]$r.v).Substring(0, [Math]::Min(200, ([string]$r.v).Length)) }
+            }
+        } catch { if ($_.Exception.Message -notmatch 'does not exist|existiert nicht|Invalid object name|Ungültiger Objektname') { throw } }
+    }
+    if ($FilesDir -and (Test-Path -LiteralPath $FilesDir)) {
+        $hits = @{}
+        # Whole host names only: "tr2" must not match inside minified code.
+        $pattern = New-Object Text.RegularExpressions.Regex ('(?<![A-Za-z0-9_.-])(' + (($Hosts | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')(?![A-Za-z0-9_-])'), 'IgnoreCase, Compiled'
+        foreach ($f in [IO.Directory]::EnumerateFiles($FilesDir, '*', [IO.SearchOption]::AllDirectories)) {
+            $ext = [IO.Path]::GetExtension($f).TrimStart('.')
+            if ($ext -notmatch $script:TextExtensions) { continue }
+            $info = New-Object IO.FileInfo $f
+            if ($info.Length -gt 5MB) { continue }
+            $name = [IO.Path]::GetFileNameWithoutExtension($f)
+            if ($name -notmatch '^[0-9A-Fa-f]{1,8}$') { continue }
+            $text = [IO.File]::ReadAllText($f)
+            $found = @($pattern.Matches($text) | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Select-Object -Unique)
+            if ($found.Count) { $hits[[Convert]::ToInt64($name, 16)] = $found }
+        }
+        if ($hits.Count -and $RepoDb) {
+            # Only the current version of each entry counts; older versions are history.
+            $ids = ($hits.Keys | ForEach-Object { [long]$_ }) -join ','
+            $rows = @(Invoke-CloneQuery $Db $RepoDb "select o.objid, o.objdoc, o.objshort from objekte o where o.objdoc in ($ids) and o.objstatus = 0")
+            $paths = Get-EntryPaths $Db $RepoDb @($rows | ForEach-Object { [long]$_.objid })
+            foreach ($r in $rows | Sort-Object { $paths[[string]$_.objid] }) {
+                # Installation logs of the Business Solutions (.eloinst) only record where they were installed.
+                if ($paths[[string]$r.objid] -match '(^| / )\.eloinst( / |$)') { continue }
+                $result.files += [ordered]@{ objid = [long]$r.objid; entry = (@($paths[[string]$r.objid], $r.objshort) | Where-Object { $_ }) -join ' / '; hosts = @($hits[[long]$r.objdoc]) }
+            }
+        }
+    }
+    $result
+}
+
 function Import-EloClone($Request) {
     $pkg = Open-ClonePackage ([string]$Request.package)
     $m = $pkg.manifest
@@ -790,7 +932,7 @@ function Import-EloClone($Request) {
     # Importing over an installed ELO (e.g. ELO in Docker): what belongs to that installation is read before its
     # databases are renamed and written back afterwards. amoptions holds its license, key pair, data folder and
     # Indexserver address; elodmpath its storage folders; the service account is what its other servers log in with.
-    $installation = @{ amoptions = @(); users = @(); paths = @(); ixoptions = @() }
+    $installation = @{ amoptions = @(); users = @(); paths = @(); ixoptions = @(); dmoptions = @(); profile = @() }
     if ($Request.keepTargetInstallation) {
         if (-not $Request.replaceExisting) { throw 'Para conservar la instalación de destino hay que permitir reemplazar (renombrar) sus bases de datos' }
         $keepUsers = @($Request.keepUsers | Where-Object { $_ })
@@ -804,6 +946,8 @@ function Import-EloClone($Request) {
         if ($repoDb -and (Test-DatabaseExists $db $repoDb)) {
             $installation.paths = @(Invoke-CloneQuery $db $repoDb 'select pathid, pathname, fullpath, previewpath, ftpath from elodmpath')
             $installation.ixoptions = @(Get-InstallationOptions $db $repoDb)
+            $installation.dmoptions = @(Invoke-CloneQuery $db $repoDb "select instancename, optno, optval, remark from elodmopt where instancename <> '_ALL'")
+            $installation.profile = @(Get-ProfileUrlOptions $db $repoDb)
             Write-CloneLog "Se conservan las rutas de almacenamiento del destino: $(@($installation.paths | ForEach-Object { "$($_.pathname)=$($_.fullpath)" }) -join ', ')"
         }
     }
@@ -859,11 +1003,19 @@ function Import-EloClone($Request) {
         Write-CloneLog "Restaurando el repositorio en '$repoDb'..."
         Import-CloneDatabase $db $repoDb (Join-Path $pkg.path $repoEntry.file) $repoEntry -ReplaceExisting:([bool]$Request.replaceExisting) $Request.sqlExchange
         $summary.databases += $repoDb
+        $sourceHosts = @(Get-SourceHosts $db $repoDb $m)
         if ($installation.ixoptions.Count) {
             $n = Set-InstallationOptions $db $repoDb $installation.ixoptions
             Write-CloneLog "Opciones del Indexserver de la instalación de destino conservadas: $n (URLs, carpetas, iSearch, Textreader, cuenta de servicio)"
             $summary.kept += "eloixopt ($n opciones de instalación)"
         }
+    }
+
+    if ($Request.prepare -ne $false -and ($repoDb -or $amDb)) {
+        Write-CloneProgress 40 'Preparando las bases de datos como sistema de test'
+        Write-CloneLog 'Preparando las bases de datos como sistema de test (ELO OpS-Letter 9)...'
+        $prepare = if ($Request.prepare -is [bool] -or -not $Request.prepare) { [pscustomobject]@{} } else { $Request.prepare }
+        $summary.prepared = @(Invoke-TestPreparation $db $repoDb $amDb $prepare $installation ([bool]$Request.keepTargetInstallation))
     }
 
     # Storage paths: the database learns where the files are on the target; the files go there.
@@ -924,6 +1076,17 @@ function Import-EloClone($Request) {
             Write-CloneLog "  $n archivos copiados"
         }
     }
+    if ($repoDb) {
+        Write-CloneProgress 86 'Buscando referencias a los servidores de producción'
+        $ref = Find-ProductionReferences $db $repoDb $amDb $sourceHosts (Join-Path $pkg.path 'files')
+        $summary.references = $ref
+        $total = @($ref.database).Count + @($ref.files).Count
+        if ($total) {
+            Write-CloneLog "Siguen nombrando a producción ($($ref.hosts -join ', ')): $(@($ref.database).Count) opciones y $(@($ref.files).Count) archivos de sistema. Revísalos antes de usar el test." 'warn'
+            foreach ($d in @($ref.database) | Select-Object -First 15) { Write-CloneLog "  $($d.table) $($d.key) = $($d.value)" 'warn' }
+            foreach ($f in @($ref.files) | Select-Object -First 25) { Write-CloneLog "  $($f.entry) [$($f.objid)]: $($f.hosts -join ', ')" 'warn' }
+        } elseif (@($ref.hosts).Count) { Write-CloneLog "Sin referencias a los servidores de producción ($($ref.hosts -join ', '))" }
+    }
     if ($dockerInstance) {
         Write-CloneProgress 88 "Arrancando ELO y esperando al Indexserver"
         Write-CloneLog "Arrancando los servicios de ELO de '$dockerInstance'..."
@@ -954,18 +1117,24 @@ function Import-EloClone($Request) {
             $(if ($dockerInstance) { "ELO en Docker ya usa estas bases de datos: entra en $($summary.ixUrl -replace '/ix$', '/plugin/de.elo.ix.plugin.proxy/web/') con la contraseña de test." } else { 'Ejecuta el ELO Server Setup del sistema de test apuntando a estas bases de datos (o ajusta config\ix-<repositorio>\...\config.xml y config\am-...\config.xml).' }),
             $(if ($Request.keepTargetInstallation) { 'Se ha conservado la licencia del destino.' } else { 'Importa la licencia del sistema de test en la ELO Administration Console.' }),
             'Antes de abrir el test a usuarios: revisa ELOas (reglas que envían correos o escriben en otros sistemas), ELOxc, ELO Flows, DocXtractor y las interfaces (DATEV, SAP...).',
+            $(if ($summary.references -and (@($summary.references.database).Count + @($summary.references.files).Count)) { "Cambia las referencias a producción que se listan ($(@($summary.references.database).Count) opciones, $(@($summary.references.files).Count) archivos de sistema: as.config, base.config, mail.config, importaciones de ELOas, scripts...)." } else { 'Revisa en los scripts y en la configuración de Business Solutions (as.config, base.config, mail.config) las direcciones de interfaces productivas.' }),
+            'Comprueba LDAP (si se usa) y las plantillas de workflow: grupos y llamadas a URLs que apunten a producción.',
             'Reconstruye el índice de búsqueda (iSearch) en la Administration Console.',
             'Los documentos del cliente aparecen como entradas sin archivo: al abrirlos ELO informa de que falta el archivo.')
         en = @(
             $(if ($dockerInstance) { "ELO in Docker already uses these databases: open $($summary.ixUrl -replace '/ix$', '/plugin/de.elo.ix.plugin.proxy/web/') with the test password." } else { 'Run the ELO Server Setup of the test system pointing to these databases (or adjust config\ix-<repository>\...\config.xml and config\am-...\config.xml).' }),
             $(if ($Request.keepTargetInstallation) { 'The license of the target was kept.' } else { 'Import the license of the test system in the ELO Administration Console.' }),
             'Before opening the test to users: check ELOas (rules sending e-mails or writing to other systems), ELOxc, ELO Flows, DocXtractor and the interfaces (DATEV, SAP...).',
+            $(if ($summary.references -and (@($summary.references.database).Count + @($summary.references.files).Count)) { "Change the listed references to production ($(@($summary.references.database).Count) options, $(@($summary.references.files).Count) system files: as.config, base.config, mail.config, ELOas imports, scripts...)." } else { 'Check scripts and the Business Solutions configuration (as.config, base.config, mail.config) for addresses of production interfaces.' }),
+            'Check LDAP (if used) and the workflow templates: groups and URL calls pointing to production.',
             'Rebuild the search index (iSearch) in the Administration Console.',
             'Customer documents appear as entries without a file: ELO reports the missing file when they are opened.')
         de = @(
             $(if ($dockerInstance) { "ELO in Docker verwendet diese Datenbanken bereits: $($summary.ixUrl -replace '/ix$', '/plugin/de.elo.ix.plugin.proxy/web/') mit dem Testkennwort öffnen." } else { 'ELO Server Setup des Testsystems mit diesen Datenbanken ausführen (oder config\ix-<Repository>\...\config.xml und config\am-...\config.xml anpassen).' }),
             $(if ($Request.keepTargetInstallation) { 'Die Lizenz des Ziels wurde behalten.' } else { 'Lizenz des Testsystems in der ELO Administration Console einspielen.' }),
             'Vor der Freigabe des Tests: ELOas (Regeln, die E-Mails senden oder in andere Systeme schreiben), ELOxc, ELO Flows, DocXtractor und Schnittstellen (DATEV, SAP...) prüfen.',
+            $(if ($summary.references -and (@($summary.references.database).Count + @($summary.references.files).Count)) { "Die aufgelisteten Verweise auf Produktion ändern ($(@($summary.references.database).Count) Optionen, $(@($summary.references.files).Count) Systemdateien: as.config, base.config, mail.config, ELOas-Imports, Skripte...)." } else { 'Skripte und Business-Solutions-Konfiguration (as.config, base.config, mail.config) auf Adressen produktiver Schnittstellen prüfen.' }),
+            'LDAP (falls verwendet) und Workflow-Vorlagen prüfen: Gruppen und URL-Aufrufe, die auf Produktion zeigen.',
             'Suchindex (iSearch) in der Administration Console neu aufbauen.',
             'Kundendokumente erscheinen als Einträge ohne Datei: ELO meldet beim Öffnen die fehlende Datei.')
     }

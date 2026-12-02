@@ -192,6 +192,32 @@ Para migrar a la instancia: **Usar como destino** rellena la pestaña Importar (
 3. Antes de abrir el test, revisa todo lo que pueda actuar hacia fuera: reglas de ELOas que envían correos o escriben en otros sistemas, ELOxc, ELO Flows, DocXtractor (carpetas de intercambio) y las interfaces (DATEV, SAP…).
 4. Reconstruye el índice de búsqueda (iSearch).
 
+## Comparación con el ELO OpS-Letter 9
+
+[`docs/ELO_MOPS_Letter_-_9_-_Aufbau_Testumgebung_auf_Basis_Produktivumgebung_-_DE.pdf`](docs/) es la guía de ELO para montar un test a partir de producción. Qué hace la app de cada punto:
+
+| OpS-Letter 9 | elo-clone-to-test |
+|---|---|
+| 2.2.1 Mover los scripts de *Administration* a la ruta `elosys` | No hace falta: el paquete toma cada archivo de sistema de la ruta en la que esté (`elodmpath`), incluidos los de `basis`. |
+| 2.2.2 Copiar la ruta `elosys` | Se copian solo los archivos de los árboles de sistema, de todas las rutas. |
+| 2.2.3 Copiar el texto completo (`ft*.txt`) | No se copia: es contenido de los documentos del cliente. |
+| 3.1 Backups de ELO y ELOAM con poca diferencia de tiempo | Ambas BD se copian una tras otra en el mismo trabajo. |
+| 3.2 Restaurar sin pisar el test; parar los servicios | Las BD existentes se renombran (`*_before_clone_*`), nunca se borran. Con ELO en Docker se paran y arrancan los servicios. |
+| 3.2.1 Usuario de la BD tras el restore | PostgreSQL: `--no-owner`. SQL Server: se vuelve a enlazar con el login del mismo nombre. |
+| 4.1 Vaciar `report` | Opción "Vaciar la tabla report" (activada por defecto): es el registro de actividad de los usuarios. |
+| 4.2.1 `amoptions`: quitar instancias, carpeta de datos | Quita las filas de instancias de producción. Con un ELO ya instalado como destino se conservan sus `amoptions`. |
+| 4.3.1 `elodmopt`: quitar instancias, desactivar el servidor de backup (optno 13) | Hecho. |
+| 4.3.2 `elodmpath`: rutas del test | Hecho (rutas que eliges, o las del ELO de destino). |
+| 4.3.3 `eloixopt`: quitar instancias, índice de iSearch propio | Hecho: el índice pasa a `<nombre>_test` o al que indiques. Con un ELO ya instalado se conservan sus opciones. |
+| 4.3.4 `eloftopt` (rutas del Textreader antiguo) | No se cambia; si nombra al servidor de producción, aparece en la lista de referencias. |
+| 4.3.5 Renombrar la entrada raíz (objid 1) | No se hace: el nombre del repositorio queda igual que en producción. |
+| 4.3.6 `profileopts`: quitar la URL de ELOwf | Hecho, también la de ELO Analytics. Con un ELO ya instalado se conservan las suyas. |
+| 5.1 ELO Server Setup | Paso siguiente indicado; con ELO en Docker no hace falta. |
+| 5.2 Revisar `as.config`, `base.config`, `mail.config`, importaciones de ELOas, scripts | La importación busca en las opciones de la BD y en todos los archivos de sistema de texto los nombres de los servidores de producción (tomados de las URLs del origen) y lista las entradas que los contienen. Cambiarlos es manual. |
+| 5.2 LDAP y plantillas de workflow | Se puede borrar `ldapuserprops`; lo demás queda como paso siguiente. |
+| 5.3 Reindexar iSearch | Paso siguiente indicado. |
+| 6 Documentos ficticios (ruta MD5) | No se hace: los documentos del cliente quedan como entradas sin archivo. |
+
 ## Limitaciones conocidas
 
 - La regla del nombre de archivo en disco (`UPR{docid>>12:X5}\{docid:X8}.{ext}`, o `relfilepath`) está verificada en ELO 25 con la estructura de ruta por defecto. Si algún archivo no aparece, se lista en `missing-files.json` del paquete y no se inventa.
