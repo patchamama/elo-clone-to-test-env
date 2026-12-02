@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ELO Clone to Test</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 17l8 4 8-4"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5z"/><path d="M12 12l9-5M12 12L3 7M12 12v10"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 10a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 01-12 0V8zM12 17v5"/></symbol>
+</svg>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><svg class="icon brand-icon"><use href="#i-logo"/></svg><div><strong>ELO Clone</strong><span>to Test</span></div></div>
+    <nav>
+      <button class="tab active" data-tab="export"><svg class="icon"><use href="#i-upload"/></svg><span><b data-i18n="nav.export"></b><small data-i18n="nav.exportHint"></small></span></button>
+      <button class="tab" data-tab="import"><svg class="icon"><use href="#i-download"/></svg><span><b data-i18n="nav.import"></b><small data-i18n="nav.importHint"></small></span></button>
+      <button class="tab" data-tab="docker"><svg class="icon"><use href="#i-box"/></svg><span><b data-i18n="nav.docker"></b></span></button>
+      <button class="tab" data-tab="history"><svg class="icon"><use href="#i-clock"/></svg><span><b data-i18n="nav.history"></b></span></button>
+      <button class="tab" data-tab="verify"><svg class="icon"><use href="#i-check"/></svg><span><b data-i18n="nav.verify"></b></span></button>
+      <button class="tab" data-tab="settings"><svg class="icon"><use href="#i-gear"/></svg><span><b data-i18n="nav.settings"></b></span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <label class="lang"><svg class="icon"><use href="#i-globe"/></svg><select id="lang" aria-label="Language"><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option></select></label>
+      <button id="theme" class="ghost" data-i18n-title="theme.toggle"><svg class="icon"><use href="#i-moon"/></svg></button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top"><h1 id="page-title">ELO Clone to Test</h1><p data-i18n="app.subtitle"></p></header>
+
+    <!-- ============================================================ export -->
+    <section id="export" class="panel active">
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-server"/></svg><h2 data-i18n="sys.sourceTitle"></h2><button class="ghost small" data-refresh="ex"><svg class="icon"><use href="#i-refresh"/></svg><span data-i18n="sys.refresh"></span></button></div>
+        <p class="hint" data-i18n="sys.intro"></p>
+        <div class="systems" id="ex-sys"></div>
+        <div id="ex-sys-info" class="hint"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-db"/></svg><h2 data-i18n="conn.title"></h2></div>
+        <div class="row">
+          <label class="grow"><span data-i18n="conn.eloRoot"></span><input id="ex-eloRoot" placeholder="C:\ELO · \\ELOSRV\C$\ELO"></label>
+          <button id="ex-detect"><svg class="icon"><use href="#i-search"/></svg><span data-i18n="conn.detect"></span></button>
+          <label><span data-i18n="conn.repository"></span><select id="ex-repository"></select></label>
+        </div>
+        <div class="row"><label class="grow"><span data-i18n="conn.ixUrl"></span><input id="ex-ix" placeholder="http://server:9090/ix-Repo/ix"></label></div>
+        <div class="grid" id="ex-db"></div>
+        <div class="row">
+          <label><span data-i18n="conn.repoDb"></span><input id="ex-repoDb" placeholder="Repo1"></label>
+          <label><span data-i18n="conn.amDb"></span><input id="ex-amDb" placeholder="eloam"></label>
+          <button id="ex-test"><svg class="icon"><use href="#i-plug"/></svg><span data-i18n="conn.test"></span></button>
+          <button id="ex-analyze" class="primary"><svg class="icon"><use href="#i-search"/></svg><span data-i18n="ex.analyze"></span></button>
+        </div>
+        <div id="ex-dbinfo" class="hint"></div>
+      </div>
+
+      <div class="card hidden" id="ex-analysis">
+        <div class="card-head"><svg class="icon"><use href="#i-folder"/></svg><h2 data-i18n="ex.whatTitle"></h2></div>
+        <p class="hint" data-i18n="ex.whatHint"></p>
+        <div id="ex-folders" class="checks"></div>
+        <div class="row"><button id="ex-reanalyze" class="small"><svg class="icon"><use href="#i-refresh"/></svg><span data-i18n="ex.recalc"></span></button></div>
+        <div class="table-wrap"><table id="ex-paths"></table></div>
+        <p id="ex-users" class="hint"></p>
+      </div>
+
+      <div class="card hidden" id="ex-run">
+        <div class="card-head"><svg class="icon"><use href="#i-box"/></svg><h2 data-i18n="ex.packageTitle"></h2></div>
+        <div class="row">
+          <label class="grow"><span data-i18n="ex.outputDir"></span><input id="ex-outputDir"></label>
+          <label><span data-i18n="ex.name"></span><input id="ex-name"></label>
+          <label class="inline"><input type="checkbox" id="ex-zip"> <span data-i18n="ex.zip"></span></label>
+        </div>
+        <p class="callout warn"><svg class="icon"><use href="#i-shield"/></svg><span data-i18n="ex.confidential"></span></p>
+        <button id="ex-start" class="primary big"><svg class="icon"><use href="#i-upload"/></svg><span data-i18n="ex.start"></span></button>
+      </div>
+    </section>
+
+    <!-- ============================================================ import -->
+    <section id="import" class="panel">
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-box"/></svg><h2 data-i18n="im.packageTitle"></h2></div>
+        <div class="row">
+          <label class="grow"><span data-i18n="im.dir"></span><input id="im-dir"></label>
+          <button id="im-list"><svg class="icon"><use href="#i-search"/></svg><span data-i18n="im.find"></span></button>
+        </div>
+        <ul id="im-packages" class="list"></ul>
+        <div class="row">
+          <label class="grow"><span data-i18n="im.path"></span><input id="im-path"></label>
+          <button id="im-open" class="primary"><svg class="icon"><use href="#i-folder"/></svg><span data-i18n="im.open"></span></button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="im-content">
+        <div class="card-head"><svg class="icon"><use href="#i-folder"/></svg><h2 data-i18n="im.contentTitle"></h2></div>
+        <div id="im-summary" class="summary"></div>
+        <h3 data-i18n="im.choose"></h3>
+        <div class="row">
+          <label class="inline"><input type="checkbox" id="im-useRepo" checked> <span data-i18n="im.repoDb"></span></label>
+          <label><span data-i18n="im.as"></span><input id="im-repoDb"></label>
+          <label class="inline"><input type="checkbox" id="im-useAm" checked> <span data-i18n="im.amDb"></span></label>
+          <label><span data-i18n="im.as"></span><input id="im-amDb"></label>
+        </div>
+        <div class="table-wrap"><table id="im-paths"></table></div>
+        <p class="hint" data-i18n="im.pathsHint"></p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-server"/></svg><h2 data-i18n="sys.targetTitle"></h2><button class="ghost small" data-refresh="im"><svg class="icon"><use href="#i-refresh"/></svg><span data-i18n="sys.refresh"></span></button></div>
+        <p class="hint" data-i18n="sys.intro"></p>
+        <div class="systems" id="im-sys"></div>
+        <div id="im-sys-info" class="hint"></div>
+        <div class="grid" id="im-db"></div>
+        <div class="row">
+          <label class="grow"><span data-i18n="conn.eloRoot"></span><input id="im-eloRoot" placeholder="C:\ELO · \\SRVTEST\C$\ELO"></label>
+          <label class="grow"><span data-i18n="im.container"></span><input id="im-container" placeholder="elotest-server"></label>
+        </div>
+        <div class="row">
+          <label class="grow"><span data-i18n="conn.ixUrl"></span><input id="im-ix" placeholder="http://localhost:9190/Repo/ix"></label>
+          <button id="im-test"><svg class="icon"><use href="#i-plug"/></svg><span data-i18n="conn.test"></span></button>
+        </div>
+        <div id="im-dbinfo" class="hint"></div>
+      </div>
+
+      <div class="card hidden" id="im-anon">
+        <div class="card-head"><svg class="icon"><use href="#i-shield"/></svg><h2 data-i18n="im.anonTitle"></h2></div>
+        <p class="hint" data-i18n="im.anonHint"></p>
+        <div class="row"><label class="inline"><input type="checkbox" id="im-setPw" checked> <span data-i18n="im.samePw"></span></label><input id="im-password" value="elo" class="short"></div>
+        <div class="options">
+          <label class="inline"><input type="checkbox" id="im-clearEmail" checked> <span data-i18n="im.noMail"></span></label>
+          <label class="inline"><input type="checkbox" id="im-clearLdap" checked> <span data-i18n="im.noLdap"></span></label>
+          <label class="inline"><input type="checkbox" id="im-clearPwAction" checked> <span data-i18n="im.noPwChange"></span></label>
+          <label class="inline"><input type="checkbox" id="im-clearCloud" checked> <span data-i18n="im.noCloud"></span></label>
+          <label class="inline"><input type="checkbox" id="im-replace"> <span data-i18n="im.replace"></span></label>
+          <label class="inline"><input type="checkbox" id="im-keepInstall"> <span data-i18n="im.keepInstall"></span></label>
+        </div>
+        <button id="im-start" class="primary big"><svg class="icon"><use href="#i-download"/></svg><span data-i18n="im.start"></span></button>
+      </div>
+    </section>
+
+    <!-- ============================================================ docker -->
+    <section id="docker" class="panel">
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-box"/></svg><h2 data-i18n="dk.title"></h2></div>
+        <p class="hint" data-i18n="dk.hint"></p>
+        <div class="row">
+          <label class="grow"><span data-i18n="dk.version"></span><select id="dk-version"></select></label>
+          <label><span data-i18n="dk.instance"></span><input id="dk-instance" value="elotest"></label>
+          <label><span data-i18n="dk.repo"></span><input id="dk-repo"></label>
+          <label><span data-i18n="dk.offset"></span><input id="dk-offset" value="100" inputmode="numeric" class="short"></label>
+        </div>
+        <div class="row">
+          <label class="grow"><span data-i18n="dk.license"></span><input id="dk-license"></label>
+          <label class="grow"><span data-i18n="dk.cred"></span><input id="dk-cred"></label>
+        </div>
+        <div class="row">
+          <label class="inline"><input type="checkbox" id="dk-as" checked> <span data-i18n="dk.as"></span></label>
+          <label class="inline"><input type="checkbox" id="dk-flows" checked> <span data-i18n="dk.flows"></span></label>
+          <span class="hint" id="dk-cache"></span>
+          <button id="dk-install" class="primary"><svg class="icon"><use href="#i-play"/></svg><span data-i18n="dk.install"></span></button>
+        </div>
+        <p id="dk-info" class="hint"></p>
+      </div>
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-cube"/></svg><h2 data-i18n="dk.instances"></h2><button id="dk-refresh" class="ghost small"><svg class="icon"><use href="#i-refresh"/></svg><span data-i18n="sys.refresh"></span></button></div>
+        <div id="dk-instances"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ history -->
+    <section id="history" class="panel">
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-clock"/></svg><h2 data-i18n="hi.title"></h2></div>
+        <p class="hint" data-i18n="hi.hint"></p>
+        <div class="row">
+          <label><span data-i18n="hi.system"></span><select id="hi-system"><option value="source" data-i18n="hi.source"></option><option value="target" data-i18n="hi.target"></option></select></label>
+          <label><span data-i18n="hi.scope"></span><select id="hi-scope"><option value="system" data-i18n="hi.scopeSystem"></option><option value="all" data-i18n="hi.scopeAll"></option></select></label>
+          <label><span data-i18n="hi.limit"></span><select id="hi-limit"><option>50</option><option selected>200</option><option>1000</option></select></label>
+          <button id="hi-load" class="primary"><svg class="icon"><use href="#i-search"/></svg><span data-i18n="hi.show"></span></button>
+        </div>
+        <div class="chips" id="hi-types">
+          <label class="chip"><input type="checkbox" value="*" checked><span data-i18n="hi.all"></span></label>
+          <label class="chip"><input type="checkbox" value="js"><span>.js</span></label>
+          <label class="chip"><input type="checkbox" value="json"><span>.json</span></label>
+          <label class="chip"><input type="checkbox" value="xml"><span>.xml</span></label>
+          <label class="chip"><input type="checkbox" value="html"><span>.html</span></label>
+          <label class="chip"><input type="checkbox" value="properties"><span>.properties</span></label>
+          <label class="chip"><input type="checkbox" value="css"><span>.css</span></label>
+          <label class="chip"><input type="checkbox" value="pdf"><span>.pdf</span></label>
+          <label class="chip-input"><span data-i18n="hi.other"></span><input id="hi-other" placeholder="txt, docx"></label>
+        </div>
+        <div id="hi-info" class="hint"></div>
+        <div class="table-wrap"><table id="hi-table"></table></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ verify -->
+    <section id="verify" class="panel">
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-check"/></svg><h2 data-i18n="ve.title"></h2></div>
+        <p class="hint" data-i18n="ve.hint"></p>
+        <div class="grid">
+          <label><span data-i18n="ve.srcRepo"></span><input id="ve-srcRepo"></label>
+          <label><span data-i18n="ve.srcAm"></span><input id="ve-srcAm"></label>
+          <label><span data-i18n="ve.dstRepo"></span><input id="ve-dstRepo"></label>
+          <label><span data-i18n="ve.dstAm"></span><input id="ve-dstAm"></label>
+          <label><span data-i18n="ve.password"></span><input id="ve-password" value="elo"></label>
+          <label><span data-i18n="ve.sample"></span><input id="ve-sample" value="500" inputmode="numeric"></label>
+        </div>
+        <div class="row">
+          <label class="inline"><input type="checkbox" id="ve-files"> <span data-i18n="ve.files"></span></label>
+        </div>
+        <div class="row">
+          <label class="grow"><span data-i18n="ve.ix"></span><input id="ve-ix" placeholder="http://localhost:9190/Repo/ix"></label>
+          <label class="grow"><span data-i18n="ve.eloRoot"></span><input id="ve-eloRoot" placeholder="\\SRVTEST\C$\ELO"></label>
+        </div>
+        <button id="ve-start" class="primary big"><svg class="icon"><use href="#i-check"/></svg><span data-i18n="ve.start"></span></button>
+      </div>
+    </section>
+
+    <!-- ============================================================ settings -->
+    <section id="settings" class="panel">
+      <div class="card">
+        <div class="card-head"><svg class="icon"><use href="#i-gear"/></svg><h2 data-i18n="st.title"></h2></div>
+        <div class="row">
+          <label class="grow"><span data-i18n="st.cache"></span><input id="st-cache"></label>
+          <button id="st-save" class="primary"><span data-i18n="st.save"></span></button>
+        </div>
+        <p class="hint" data-i18n="st.cacheHint"></p>
+        <p id="st-info" class="hint"></p>
+        <h3 data-i18n="st.versions"></h3>
+        <div class="table-wrap"><table id="st-versions"></table></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ job -->
+    <section id="job" class="card hidden">
+      <div class="card-head"><svg class="icon"><use href="#i-refresh"/></svg><h2 id="job-title" data-i18n="job.progress"></h2><button id="job-cancel" class="ghost small"><svg class="icon"><use href="#i-stop"/></svg><span data-i18n="job.cancel"></span></button></div>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="job-progress"><div id="job-bar"></div></div>
+      <div class="row between progress-text"><span id="job-task"></span><span id="job-percent">0 %</span></div>
+      <ol id="job-tasks" class="tasks"></ol>
+      <details id="job-details"><summary data-i18n="job.details"></summary><ol id="job-log"></ol></details>
+      <div id="job-result"></div>
+    </section>
+  </main>
+</div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

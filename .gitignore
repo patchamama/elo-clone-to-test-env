@@ -1,0 +1,4 @@
+# Packages (full customer databases), job logs, Docker instance secrets (.env) and the installer checkout.
+runtime/
+*.elotest/
+*.elotest.zip
